@@ -1,0 +1,106 @@
+// Pet constructor
+function Pet(name, age, breed, gender, service, color) {
+  this.name = name;
+  this.age = age;
+  this.breed = breed;
+  this.gender = gender;
+  this.service = service;
+  this.color = color;
+}
+
+let pets = [];
+
+document.getElementById("petForm")?.addEventListener("submit", function(e) {
+  e.preventDefault();
+  
+  const name = document.getElementById("petName").value;
+  const age = document.getElementById("petAge").value;
+  const breed = document.getElementById("petBreed").value;
+  const gender = document.getElementById("petGender").value;
+  const service = document.getElementById("petService").value;
+  const color = document.getElementById("petColor").value;
+
+  const newPet = new Pet(name, age, breed, gender, service, color);
+  pets.push(newPet);
+  displayPets();
+  this.reset();
+});
+
+function displayPets() {
+  const tableBody = document.querySelector("#petTable tbody");
+  tableBody.innerHTML = "";
+  pets.forEach((pet, index) => {
+    const row = `<tr>
+      <td>${pet.name}</td>
+      <td>${pet.age}</td>
+      <td>${pet.breed}</td>
+      <td>${pet.gender}</td>
+      <td>${pet.service}</td>
+      <td>${pet.color}</td>
+      <td><button class="btn" onclick="deletePet(${index})">Delete</button></td>
+    </tr>`;
+    tableBody.insertAdjacentHTML("beforeend", row);
+  });
+}
+
+function deletePet(index) {
+  pets.splice(index, 1);
+  displayPets();
+}
+
+$(document).ready(function() {
+    // Service constructor
+    function Service(name, description, price) {
+        this.name = name;
+        this.description = description;
+        this.price = price;
+    }
+
+    // Register button click
+    $('#registerService').click(function() {
+        // Get form field values
+        let name = $('#serviceName').val().trim();
+        let description = $('#serviceDescription').val().trim();
+        let price = $('#servicePrice').val().trim();
+
+        let isValid = true;
+
+        // Reset all borders before validation
+        $('input, textarea').css('border', '');
+
+        // Validate fields
+        if (name === '') {
+            $('#serviceName').css('border', '2px solid red');
+            isValid = false;
+        }
+        if (description === '') {
+            $('#serviceDescription').css('border', '2px solid red');
+            isValid = false;
+        }
+        if (price === '') {
+            $('#servicePrice').css('border', '2px solid red');
+            isValid = false;
+        }
+
+        if (!isValid) {
+            return; // stop if validation failed
+        }
+
+        // Create a new service object
+        let newService = new Service(name, description, price);
+
+        // Add service to list
+        $('#services').append(
+            `<li><strong>${newService.name}</strong> — ${newService.description} ($${newService.price})</li>`
+        );
+
+        // Clear form and remove red borders
+        $('#serviceForm')[0].reset();
+        $('input, textarea').css('border', '');
+    });
+
+    // Reset button click (remove borders)
+    $('#resetForm').click(function() {
+        $('input, textarea').css('border', '');
+    });
+});

@@ -1,0 +1,89 @@
+$(document).ready(function() {
+
+  // Constructor for Service
+  function Service(name, description, price, color) {
+    this.name = name;
+    this.description = description;
+    this.price = price;
+    this.color = color;
+  }
+
+  // Load services from localStorage
+  let services = JSON.parse(localStorage.getItem("services")) || [];
+
+  // Display existing services
+  displayServices();
+
+  // Handle form submission
+  $("#serviceForm").on("submit", function(e) {
+    e.preventDefault();
+
+    // Get values
+    const name = $("#serviceName").val().trim();
+    const desc = $("#description").val().trim();
+    const price = $("#price").val().trim();
+    const color = $("#petColor").val().trim();
+
+    // Reset previous highlights
+    $("input").removeClass("is-invalid");
+
+    let valid = true;
+
+    // Validate inputs
+    if (!name) { $("#serviceName").addClass("is-invalid"); valid = false; }
+    if (!desc) { $("#description").addClass("is-invalid"); valid = false; }
+    if (!price) { $("#price").addClass("is-invalid"); valid = false; }
+    if (!color) { $("#petColor").addClass("is-invalid"); valid = false; }
+
+    if (!valid) return; // Stop here if any field is empty
+
+    // Create and store new service
+    const newService = new Service(name, desc, price, color);
+    services.push(newService);
+    localStorage.setItem("services", JSON.stringify(services));
+
+    // Refresh display
+    displayServices();
+
+    // Reset form
+    $("#serviceForm")[0].reset();
+    $("input").removeClass("is-invalid");
+  });
+
+  // Function to display services
+  function displayServices() {
+    const container = $("#servicesList");
+    container.empty();
+
+    if (services.length === 0) {
+      container.html('<p class="text-center text-muted">No services registered yet.</p>');
+      return;
+    }
+
+    services.forEach((svc, index) => {
+      const card = `
+        <div class="col-md-4">
+          <div class="card shadow-sm border-success border-opacity-50 h-100">
+            <div class="card-body">
+              <h5 class="card-title text-success">${svc.name}</h5>
+              <p class="card-text mb-1"><strong>Description:</strong> ${svc.description}</p>
+              <p class="card-text mb-1"><strong>Price:</strong> $${svc.price}</p>
+              <p class="card-text"><strong>Theme:</strong> ${svc.color}</p>
+            </div>
+            <div class="card-footer bg-transparent text-end">
+              <button class="btn btn-outline-danger btn-sm" onclick="deleteService(${index})">Delete</button>
+            </div>
+          </div>
+        </div>
+      `;
+      container.append(card);
+    });
+  }
+
+  // Delete service by index
+  window.deleteService = function(index) {
+    services.splice(index, 1);
+    localStorage.setItem("services", JSON.stringify(services));
+    displayServices();
+  };
+});

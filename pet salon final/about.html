@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About Us | Herbal Haven</title>
+  <link rel="stylesheet" href="./styles/style.css">
+</head>
+<body>
+  <header>
+    <h1>🐾 Herbal Haven Pet Salon</h1>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="services.html">Services</a>
+      <a href="about.html" class="active">About Us</a>
+      <a href="registration.html">Registration</a>
+    </nav>
+    <button id="darkModeToggle" class="dark-toggle">🌙 Dark Mode</button>
+  </header>
+
+  <main>
+    <section class="about">
+      <h2>About Herbal Haven</h2>
+      <p>We believe pets deserve the same gentle, natural care we give ourselves.  
+         Our team combines holistic grooming techniques with calming essential oils,  
+         herbal shampoos, and wellness-focused services that soothe and rejuvenate.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>© 2025 Herbal Haven Pet Salon</p>
+  </footer>
+
+  <script>
+    const toggleButton = document.getElementById("darkModeToggle");
+    toggleButton.addEventListener("click", () => {
+      document.body.classList.toggle("dark-mode");
+      toggleButton.textContent = document.body.classList.contains("dark-mode") ? "☀️ Light Mode" : "🌙 Dark Mode";
+    });
+  </script>
+</body>
+</html>

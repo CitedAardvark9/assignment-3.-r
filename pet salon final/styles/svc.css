@@ -1,0 +1,36 @@
+body {
+  font-family: 'Poppins', sans-serif;
+  background-color: #f8faf6;
+  color: #2f3e2f;
+}
+
+header h1 {
+  font-size: 1.8em;
+}
+
+nav a {
+  font-weight: 500;
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+.is-invalid {
+  border: 2px solid #dc3545 !important;
+  background-color: #fff0f0;
+}
+
+footer {
+  font-size: 0.9em;
+}
+
+.card {
+  border-radius: 10px;
+  transition: transform 0.2s ease;
+}
+
+.card:hover {
+  transform: scale(1.02);
+}

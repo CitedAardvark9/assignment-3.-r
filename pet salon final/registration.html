@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pet Registration | Herbal Haven</title>
+  <link rel="stylesheet" href="./styles/style.css">
+  <script src="./scripts/script" defer></script>
+</head>
+<body>
+  <header>
+    <h1>🐾 Herbal Haven Pet Salon</h1>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="services.html">Services</a>
+      <a href="about.html">About Us</a>
+      <a href="registration.html" class="active">Registration</a>
+    </nav>
+  </header>
+
+  <main>
+    <h2>Pet Registration</h2>
+    <form id="petForm">
+      <input type="text" id="petName" placeholder="Pet Name" required>
+      <input type="number" id="petAge" placeholder="Age" required>
+      <input type="text" id="petBreed" placeholder="Breed" required>
+      <select id="petGender">
+        <option value="">Select Gender</option>
+        <option>Male</option>
+        <option>Female</option>
+      </select>
+      <select id="petService">
+        <option value="">Select Service</option>
+        <option>Grooming</option>
+        <option>Massage</option>
+        <option>Herbal Bath</option>
+        <option>Training</option>
+      </select>
+      <input type="text" id="petColor" placeholder="Color / Coat Shade" required>
+      <button type="submit" class="btn">Register</button>
+    </form>
+
+    <h3>Registered Pets</h3>
+    <table id="petTable">
+      <thead>
+        <tr>
+          <th>Name</th><th>Age</th><th>Breed</th><th>Gender</th><th>Service</th><th>Color</th><th>Action</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </main>
+
+  <footer>
+    <p>© 2025 Herbal Haven Pet Salon</p>
+  </footer>
+</body>
+</html>

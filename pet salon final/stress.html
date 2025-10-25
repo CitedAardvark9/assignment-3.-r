@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>WebGL Stress Test</title>
+<style>
+  body { font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; margin: 0; display: flex; height: 100vh; }
+  #ui { width: 320px; padding: 18px; box-sizing: border-box; background:#111;color:#eee; }
+  #ui h1 { margin:0 0 12px 0; font-size:18px; }
+  #controls { display:flex; flex-direction:column; gap:8px; }
+  label{ font-size:13px; color:#ddd; }
+  input[type="range"] { width:100%; }
+  button{ padding:10px; border:none; background:#1e88e5;color:white; cursor:pointer; border-radius:6px; }
+  button.warn { background:#e53935; }
+  #info{ font-size:12px; color:#bbb; margin-top:8px; }
+  canvas { flex:1; display:block; background:#000; }
+</style>
+</head>
+<body>
+  <div id="ui">
+    <h1>WebGL Stress Test</h1>
+    <div id="controls">
+      <label>Triangle count: <span id="triCountLabel">50000</span></label>
+      <input id="triCount" type="range" min="1000" max="300000" step="1000" value="50000">
+
+      <label>Fragment complexity (loops): <span id="fragLoopsLabel">8</span></label>
+      <input id="fragLoops" type="range" min="0" max="32" step="1" value="8">
+
+      <label>Upload per frame (vertices): <span id="uploadLabel">0</span></label>
+      <input id="uploadPerFrame" type="range" min="0" max="1" step="1" value="0">
+      <small style="color:#888">Set to 1 to re-upload geometry each frame (extra CPU + GPU pressure)</small>
+
+      <div style="display:flex; gap:8px;">
+        <button id="startBtn">Start</button>
+        <button id="stopBtn" class="warn">Stop</button>
+        <button id="fullscreenBtn">Toggle Fullscreen</button>
+      </div>
+      <div id="info">
+        <div>GL: <span id="glInfo">unknown</span></div>
+        <div>FPS: <span id="fps">-</span></div>
+        <div>Draw calls per frame: <span id="drawCalls">1</span></div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="glcanvas"></canvas>
+
+<script>
+(() => {
+  const canvas = document.getElementById('glcanvas');
+  const triSlider = document.getElementById('triCount');
+  const triLabel = document.getElementById('triCountLabel');
+  const fragSlider = document.getElementById('fragLoops');
+  const fragLabel = document.getElementById('fragLoopsLabel');
+  const uploadSlider = document.getElementById('uploadPerFrame');
+  const uploadLabel = document.getElementById('uploadLabel');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const fullscreenBtn = document.getElementById('fullscreenBtn');
+  const glInfo = document.getElementById('glInfo');
+  const fpsEl = document.getElementById('fps');
+  const drawCallsEl = document.getElementById('drawCalls');
+
+  let gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+  if (!gl) {
+    alert('WebGL not supported on this browser.');
+    return;
+  }
+
+  // Resize canvas to window
+  function resize() {
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(window.innerWidth - 320) * dpr;
+    canvas.height = Math.floor(window.innerHeight) * dpr;
+    canvas.style.width = (window.innerWidth - 320) + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    gl.viewport(0,0,canvas.width, canvas.height);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  glInfo.textContent = `${gl.getParameter(gl.VERSION)} — ${gl.getParameter(gl.SHADING_LANGUAGE_VERSION)}`;
+
+  // Vertex shader (simple pass-through)
+  const vsSource = `#version 300 es
+  in vec2 a_pos;
+  in vec3 a_color;
+  out vec3 v_color;
+  uniform float u_time;
+  uniform vec2 u_resolution;
+  void main() {
+    // Slight animation in position
+    float t = u_time * 0.001;
+    vec2 pos = a_pos;
+    pos += 0.02 * vec2(sin(t + a_pos.x*10.0), cos(t + a_pos.y*10.0));
+    // convert to clip space already (-1..1)
+    gl_Position = vec4(pos, 0.0, 1.0);
+    v_color = a_color;
+  }`;
+
+  // Fragment shader with heavy math (controlled loops)
+  const fsHeader = `#version 300 es
+  precision highp float;
+  in vec3 v_color;
+  out vec4 outColor;
+  uniform float u_time;
+  uniform int u_heavyLoops;
+  void main() {
+    float x = gl_FragCoord.x / 800.0;
+    float y = gl_FragCoord.y / 600.0;
+    float r = 0.0;
+  `;
+
+  const fsFooter = `
+    // mix original color with computed ramp
+    vec3 col = v_color * 0.25 + vec3(r*0.75);
+    outColor = vec4(col, 1.0);
+  }`;
+
+  // Build fragment shader with loop body repeated based on u_heavyLoops
+  // but we still use u_heavyLoops uniform to vary it at runtime
+  const fsSource = fsHeader + `
+    for (int i=0; i < 64; ++i) {
+      if (i >= u_heavyLoops) break;
+      float f = float(i) + 1.0;
+      // heavy per-pixel maths: trig, pow, mod, fract
+      r += abs(sin((x+y+u_time*1e-3) * (f*0.37 + 0.13)) * cos((x-y-u_time*2e-3) * (f*0.21 + 0.07)));
+      r += pow(fract(sin(dot(vec2(f,x+y), vec2(12.9898,78.233)))*43758.5453), 2.0);
+      r = mod(r, 1.0);
+      r *= 1.0001; // keep changing
+    }
+  ` + fsFooter;
+
+  // Shader helpers
+  function compileShader(source, type) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const info = gl.getShaderInfoLog(s);
+      console.error('Shader compile failed:', info);
+      gl.deleteShader(s);
+      throw new Error('Shader compile error: ' + info);
+    }
+    return s;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const vs = compileShader(vsSrc, gl.VERTEX_SHADER);
+    const fs = compileShader(fsSrc, gl.FRAGMENT_SHADER);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(prog);
+      console.error('Program link failed:', info);
+      gl.deleteProgram(prog);
+      throw new Error('Program link error: ' + info);
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return prog;
+  }
+
+  const program = createProgram(vsSource, fsSource);
+  gl.useProgram(program);
+
+  // attribute/uniform locations
+  const aPosLoc = gl.getAttribLocation(program, 'a_pos');
+  const aColorLoc = gl.getAttribLocation(program, 'a_color');
+  const uTime = gl.getUniformLocation(program, 'u_time');
+  const uResolution = gl.getUniformLocation(program, 'u_resolution');
+  const uHeavyLoops = gl.getUniformLocation(program, 'u_heavyLoops');
+
+  // buffers
+  let vertexBuffer = gl.createBuffer();
+
+  let running = false;
+  let animationId = null;
+
+  // Build a buffer of triangles. Each triangle: 3 vertices: posX, posY, r,g,b
+  function buildTriangles(numTriangles) {
+    // Each vertex has 2 + 3 = 5 floats
+    const vertsPerTri = 3;
+    const floatsPerVertex = 5;
+    const totalFloats = numTriangles * vertsPerTri * floatsPerVertex;
+
+    // allocate Float32Array
+    const data = new Float32Array(totalFloats);
+    let ptr = 0;
+    // spread triangles across clip space (-1..1)
+    for (let i = 0; i < numTriangles; i++) {
+      // center in normalized -1..1
+      const cx = (Math.random() * 2 - 1);
+      const cy = (Math.random() * 2 - 1);
+      // small size
+      const s = 0.002 + Math.random() * 0.012;
+      // triangle vertices
+      const ax = cx - s, ay = cy - s;
+      const bx = cx + s, by = cy - s;
+      const cx2 = cx, cy2 = cy + s;
+      const r = Math.random(), g = Math.random(), b = Math.random();
+      // v1
+      data[ptr++] = ax; data[ptr++] = ay;
+      data[ptr++] = r; data[ptr++] = g; data[ptr++] = b;
+      // v2
+      data[ptr++] = bx; data[ptr++] = by;
+      data[ptr++] = r; data[ptr++] = g; data[ptr++] = b;
+      // v3
+      data[ptr++] = cx2; data[ptr++] = cy2;
+      data[ptr++] = r; data[ptr++] = g; data[ptr++] = b;
+    }
+    return data;
+  }
+
+  // Upload geometry to GPU
+  function uploadGeometry(data) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+    // dynamic draw so uploads each frame (if user requests) still allowed
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    // configure attributes
+    gl.enableVertexAttribArray(aPosLoc);
+    gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 5 * 4, 0);
+    gl.enableVertexAttribArray(aColorLoc);
+    gl.vertexAttribPointer(aColorLoc, 3, gl.FLOAT, false, 5 * 4, 2 * 4);
+  }
+
+  // state for current geometry
+  let currentTriangleCount = parseInt(triSlider.value, 10);
+  let currentData = buildTriangles(currentTriangleCount);
+  uploadGeometry(currentData);
+  drawCallsEl.textContent = '1';
+
+  // UI updates
+  triSlider.addEventListener('input', () => {
+    triLabel.textContent = triSlider.value;
+  });
+  fragSlider.addEventListener('input', () => {
+    fragLabel.textContent = fragSlider.value;
+  });
+  uploadSlider.addEventListener('input', () => {
+    uploadLabel.textContent = uploadSlider.value;
+  });
+
+  // FPS meter:
+  let lastTime = performance.now();
+  let frames = 0;
+  let lastFpsUpdate = performance.now();
+
+  function updateFPS(now) {
+    frames++;
+    if (now - lastFpsUpdate > 500) {
+      const fps = (frames * 1000) / (now - lastFpsUpdate);
+      fpsEl.textContent = fps.toFixed(1);
+      frames = 0;
+      lastFpsUpdate = now;
+    }
+  }
+
+  // Render loop
+  function render(now) {
+    if (!running) return;
+    // optional re-upload geometry each frame (extra load)
+    if (uploadSlider.value === '1') {
+      // rebuild a smaller buffer each frame to produce CPU overhead as well
+      // but do not exceed initial size to avoid reallocation explosion
+      const newData = buildTriangles(currentTriangleCount);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, newData, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(aPosLoc);
+      gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 5 * 4, 0);
+      gl.enableVertexAttribArray(aColorLoc);
+      gl.vertexAttribPointer(aColorLoc, 3, gl.FLOAT, false, 5 * 4, 2 * 4);
+    }
+
+    gl.clearColor(0,0,0,1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    // uniforms
+    gl.useProgram(program);
+    gl.uniform1f(uTime, now);
+    gl.uniform2f(uResolution, canvas.width, canvas.height);
+    gl.uniform1i(uHeavyLoops, parseInt(fragSlider.value, 10));
+
+    // draw (one draw call)
+    const vertexCount = currentTriangleCount * 3;
+    gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+
+    updateFPS(now);
+    animationId = requestAnimationFrame(render);
+  }
+
+  // start/stop
+  startBtn.addEventListener('click', () => {
+    if (running) return;
+    // create geometry according to slider
+    try {
+      currentTriangleCount = parseInt(triSlider.value, 10);
+      triLabel.textContent = triSlider.value;
+      currentData = buildTriangles(currentTriangleCount);
+      uploadGeometry(currentData);
+      drawCallsEl.textContent = '1';
+    } catch (e) {
+      console.error('Failed to build/upload geometry:', e);
+      alert('Error building geometry: ' + e.message);
+      return;
+    }
+    running = true;
+    lastFpsUpdate = performance.now();
+    frames = 0;
+    animationId = requestAnimationFrame(render);
+  });
+
+  stopBtn.addEventListener('click', () => {
+    running = false;
+    if (animationId) cancelAnimationFrame(animationId);
+    animationId = null;
+    // free GPU buffers to help browser recover
+    try {
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      gl.deleteBuffer(vertexBuffer);
+      vertexBuffer = gl.createBuffer();
+    } catch(e) {}
+    fpsEl.textContent = '-';
+  });
+
+  fullscreenBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      canvas.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+
+  // Prevent runaway: allow ESC to stop quickly
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      stopBtn.click();
+    }
+  });
+
+  // Start a small warmup so user immediately sees something
+  // but do not auto-run heavy test
+  (function warmup() {
+    // draw the small default geometry once to ensure GL works
+    gl.clearColor(0.06,0.06,0.08,1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, currentTriangleCount * 3);
+  })();
+
+  // guide text in console
+  console.log('WebGL stress test ready. Use the controls to start. ESC will stop.');
+})();
+</script>
+</body>
+</html>

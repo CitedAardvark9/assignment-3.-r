@@ -1,0 +1,143 @@
+body {
+  font-family: 'Poppins', sans-serif;
+  background-color: #f9faf6;
+  color: #2f3e2f;
+  margin: 0;
+  padding: 0;
+}
+
+header {
+  background-color: #cde4c2;
+  text-align: center;
+  padding: 1em 0;
+  border-bottom: 2px solid #a2c79b;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.8em;
+  color: #2e402e;
+}
+
+nav a {
+  color: #3e5b3e;
+  margin: 0 10px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+nav a.active, nav a:hover {
+  color: #1b331b;
+  text-decoration: underline;
+}
+
+main {
+  padding: 2em;
+  text-align: center;
+}
+
+.hero {
+  background: linear-gradient(to bottom, #e9f3e4, #ffffff);
+  padding: 3em;
+  border-radius: 1em;
+}
+
+.btn {
+  display: inline-block;
+  background-color: #7fb77e;
+  color: white;
+  padding: 0.7em 1.5em;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: 0.3s;
+}
+
+.btn:hover {
+  background-color: #6aa76a;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  max-width: 400px;
+  margin: auto;
+  gap: 10px;
+}
+
+input, select {
+  padding: 10px;
+  border: 1px solid #c2d8b9;
+  border-radius: 6px;
+}
+
+table {
+  margin: 2em auto;
+  width: 90%;
+  border-collapse: collapse;
+  background-color: #ffffff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+th, td {
+  border: 1px solid #dfe9d8;
+  padding: 10px;
+}
+
+th {
+  background-color: #bcdcb3;
+}
+
+footer {
+  text-align: center;
+  padding: 1em;
+  background-color: #cde4c2;
+  margin-top: 2em;
+}
+
+
+/* 🌙 Dark Mode Styling */
+.dark-toggle {
+  background: #4a624a;
+  color: #fff;
+  border: none;
+  padding: 0.5em 1em;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: background 0.3s ease;
+}
+
+.dark-toggle:hover {
+  background: #3b523b;
+}
+
+.dark-mode {
+  background-color: #1f2a1f;
+  color: #e0e7df;
+}
+
+.dark-mode header {
+  background-color: #2d3d2d;
+  color: #d9ead3;
+}
+
+.dark-mode nav a {
+  color: #d7e5d7;
+}
+
+.dark-mode nav a.active {
+  color: #b4e1b4;
+  text-decoration: underline;
+}
+
+.dark-mode footer {
+  background-color: #2d3d2d;
+  color: #d9ead3;
+}
+
+.dark-mode .about {
+  background-color: #273427;
+  border-radius: 10px;
+  padding: 1.5em;
+}
